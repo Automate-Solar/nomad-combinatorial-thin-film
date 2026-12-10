@@ -6,10 +6,10 @@ class PortableElnParserEntryPoint(ElnParserEntryPoint):
 
     def load(self):
         from nomad_combinatorial_thin_film.parser.eln_parser import (
-            PortableElnMatchingParser,
+            ArchiveAwareElnMatchingParser,
         )
 
-        return PortableElnMatchingParser(**self.model_dump())
+        return ArchiveAwareElnMatchingParser(**self.model_dump())
 
 
 image_parser_entry_point = PortableElnParserEntryPoint(
@@ -23,8 +23,11 @@ image_parser_entry_point = PortableElnParserEntryPoint(
 
 hyperspectral_parser_entry_point = PortableElnParserEntryPoint(
     name='HyperspectralParser',
-    description='Parser for hyperspectral ENVI datasets with .hdr/.bil cube files.',
-    mainfile_name_re=r'.*(\.hdr)$',
+    description=(
+        'Parser for hyperspectral ENVI datasets with .hdr/.bil files or '
+        '.zip/.hyperzip archives.'
+    ),
+    mainfile_name_re=r'(?i).*(?:\.hdr|\.(?:zip|hyperzip))$',
     eln_m_def=(
         'nomad_combinatorial_thin_film.plugin.hyperspectral_plugin.HyperspectralDataset'
     ),
@@ -46,8 +49,14 @@ class ExperimentPlanParserEntryPoint(ParserEntryPoint):
 
 experiment_plan_parser_entry_point = ExperimentPlanParserEntryPoint(
     name='SputteringExperimentPlanParser',
-    description='Parser for Mongo-shell experiment_plan.txt exports.',
-    mainfile_name_re=r'(^|.*[/\\])experiment_plan\.txt$',
+    description=(
+        'Parser for experiment_plan.txt files, including .zip, .planzip, '
+        '.experimentzip, and .experimentplanzip archives.'
+    ),
+    mainfile_name_re=(
+        r'(?i)(?:^|.*[/\\])experiment_plan\.txt$|'
+        r'.*\.(?:zip|planzip|experimentzip|experimentplanzip)$'
+    ),
 )
 
 
@@ -55,7 +64,7 @@ sulfurization_parser_entry_point = PortableElnParserEntryPoint(
     name='SulfurizationParser',
     description=(
         'Parser for PicoLog PLW sulfurization temperature measurements, '
-        'holding-period detection and temperature stability analysis.'
+        'including .zip, .sulferzip, .sulfurzip, and .sulfurizationzip archives.'
     ),
     mainfile_name_re=r'(?i).*\.plw$',
     eln_m_def=('nomad_combinatorial_thin_film.plugin.sulfurization.SulfurizationRun'),
@@ -85,9 +94,7 @@ xrd_parser_entry_point = XRDParserEntryPoint(
 
 class RTPParserEntryPoint(ParserEntryPoint):
     def load(self):
-        from nomad_combinatorial_thin_film.parser.rtp_parser import (
-            RTPParser,
-        )
+        from nomad_combinatorial_thin_film.parser.rtp_parser import RTPParser
 
         return RTPParser(**self.dict())
 

@@ -34,6 +34,7 @@ dependencies = [
     "nomad-analysis>=0.0.7",
     "scikit-learn",
     "nomad-dtu-nanolab-plugin @ git+https://github.com/DTU-Nanolab-materials-discovery/nomad-dtu-nanolab-plugin.git@v0.4.18",
+    "pycalphad",
 ]
 
 [project.urls]
@@ -155,6 +156,11 @@ xrd = "nomad_combinatorial_thin_film.parser:xrd_parser_entry_point"
 rtp_schema = "nomad_combinatorial_thin_film.plugin:rtp_schema_package_entry_point"
 rtp_parser = "nomad_combinatorial_thin_film.parser:rtp_parser_entry_point"
 
+combinatorial_experiments = "nomad_combinatorial_thin_film.plugin.apps:experiment_app"
+
+calphad_schema = "nomad_combinatorial_thin_film.plugin:calphad_schema_package_entry_point"
+
+tdb_parser = "nomad_combinatorial_thin_film.parser:tdb_parser_entry_point"
 
 [tool.cruft]
 # Avoid updating workflow files, this leads to permissions issues

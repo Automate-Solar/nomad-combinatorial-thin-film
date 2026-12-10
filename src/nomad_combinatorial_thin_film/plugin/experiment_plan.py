@@ -59,8 +59,14 @@ class ExperimentSystemState(ArchiveSection):
         description='Sputter gas.',
         a_eln=ELNAnnotation(component='StringEditQuantity'),
     )
-    qcm_crystal_types = Quantity(type=str, shape=['*'])
-    qcm_lifetimes = Quantity(type=np.float64, shape=['*'])
+    qcm_crystal_types = Quantity(
+        type=str, shape=['*'], a_eln=ELNAnnotation(component='StringEditQuantity')
+    )
+    qcm_lifetimes = Quantity(
+        type=np.float64,
+        shape=['*'],
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
+    )
     base_pressure_torr = Quantity(
         type=np.float64,
         description='Base pressure in Torr.',
@@ -108,11 +114,19 @@ class ExperimentRecipe(ArchiveSection):
         type=str,
         a_eln=ELNAnnotation(component='StringEditQuantity'),
     )
-    expt_id = Quantity(type=str)
-    sputter_process_id = Quantity(type=str)
-    cosputter_process_id = Quantity(type=str)
-    target_composition_zn = Quantity(type=np.float64)
-    target_composition_cu = Quantity(type=np.float64)
+    expt_id = Quantity(type=str, a_eln=ELNAnnotation(component='StringEditQuantity'))
+    sputter_process_id = Quantity(
+        type=str, a_eln=ELNAnnotation(component='StringEditQuantity')
+    )
+    cosputter_process_id = Quantity(
+        type=str, a_eln=ELNAnnotation(component='StringEditQuantity')
+    )
+    target_composition_zn = Quantity(
+        type=np.float64, a_eln=ELNAnnotation(component='NumberEditQuantity')
+    )
+    target_composition_cu = Quantity(
+        type=np.float64, a_eln=ELNAnnotation(component='NumberEditQuantity')
+    )
 
     source_1_set_power_w = Quantity(
         type=np.float64,
@@ -164,32 +178,41 @@ class ExperimentRecipe(ArchiveSection):
         type=str,
         a_eln=ELNAnnotation(component='StringEditQuantity'),
     )
-    flux_model = Quantity(type=str)
+    flux_model = Quantity(type=str, a_eln=ELNAnnotation(component='StringEditQuantity'))
     zn_fraction = Quantity(
-        type=np.float64, description='Predicted Zn fraction in the deposited film.'
+        type=np.float64,
+        description='Predicted Zn fraction in the deposited film.',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
     cu_fraction = Quantity(
-        type=np.float64, description='Predicted Cu fraction in the deposited film.'
+        type=np.float64,
+        description='Predicted Cu fraction in the deposited film.',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
     zn_source_rate = Quantity(
         type=np.float64,
         description='Predicted Zn source rate (10^15 at/cm2/s).',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
     zn_source_rate_error = Quantity(
         type=np.float64,
         description='Uncertainty in predicted Zn source rate (10^15 at/cm2/s).',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
     cu_source_rate = Quantity(
         type=np.float64,
         description='Predicted Cu source rate (10^15 at/cm2/s).',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
     cu_source_rate_error = Quantity(
         type=np.float64,
         description='Uncertainty in predicted Cu source rate (10^15 at/cm2/s).',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
     raw_recipe_json = Quantity(
         type=str,
         description='Complete recipe object as JSON, retaining fields not modeled individually.',
+        a_eln=ELNAnnotation(component='StringEditQuantity'),
     )
 
 
@@ -218,27 +241,47 @@ class PredictedProfile(ArchiveSection):
         type=np.float64,
         shape=['*'],
         description='X coordinate, in source coordinate units.',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
     y = Quantity(
         type=np.float64,
         shape=['*'],
         description='Y coordinate, in source coordinate units.',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
     zn_areal_density = Quantity(
         type=np.float64,
         shape=['*'],
         description='Predicted Zn AD values, in source units.',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
-    zn_areal_density_error = Quantity(type=np.float64, shape=['*'])
+    zn_areal_density_error = Quantity(
+        type=np.float64,
+        shape=['*'],
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
+    )
     cu_areal_density = Quantity(
         type=np.float64,
         shape=['*'],
         description='Predicted Cu AD values, in source units.',
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
     )
-    cu_areal_density_error = Quantity(type=np.float64, shape=['*'])
-    zn_fraction = Quantity(type=np.float64, shape=['*'])
-    cu_fraction = Quantity(type=np.float64, shape=['*'])
-    flux_model = Quantity(type=str)
+    cu_areal_density_error = Quantity(
+        type=np.float64,
+        shape=['*'],
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
+    )
+    zn_fraction = Quantity(
+        type=np.float64,
+        shape=['*'],
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
+    )
+    cu_fraction = Quantity(
+        type=np.float64,
+        shape=['*'],
+        a_eln=ELNAnnotation(component='NumberEditQuantity'),
+    )
+    flux_model = Quantity(type=str, a_eln=ELNAnnotation(component='StringEditQuantity'))
 
 
 class SputteringExperimentPlan(EntryData, PlotSection):
@@ -264,13 +307,21 @@ class SputteringExperimentPlan(EntryData, PlotSection):
         ),
     )
 
-    sample_id = Quantity(type=str)
-    expt_plan_id = Quantity(type=str)
-    sputter_process_id = Quantity(type=str)
-    start_datetime = Quantity(
-        type=str, description='Planned start timestamp as recorded.'
+    sample_id = Quantity(type=str, a_eln=ELNAnnotation(component='StringEditQuantity'))
+    expt_plan_id = Quantity(
+        type=str, a_eln=ELNAnnotation(component='StringEditQuantity')
     )
-    multilayers = Quantity(type=int)
+    sputter_process_id = Quantity(
+        type=str, a_eln=ELNAnnotation(component='StringEditQuantity')
+    )
+    start_datetime = Quantity(
+        type=str,
+        description='Planned start timestamp as recorded.',
+        a_eln=ELNAnnotation(component='StringEditQuantity'),
+    )
+    multilayers = Quantity(
+        type=int, a_eln=ELNAnnotation(component='NumberEditQuantity')
+    )
     system_state = SubSection(section_def=ExperimentSystemState)
     recipe = SubSection(section_def=ExperimentRecipe)
     x_profile = SubSection(section_def=PredictedProfile)

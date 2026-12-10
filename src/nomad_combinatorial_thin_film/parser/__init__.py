@@ -15,7 +15,7 @@ class PortableElnParserEntryPoint(ElnParserEntryPoint):
 image_parser_entry_point = PortableElnParserEntryPoint(
     name='ImageParser',
     description='Parser for image datasets with metadata, ROI, and dimensions.',
-    mainfile_name_re=r'(?i).*(?:synthesis\.json|\.(?:zip|imagezip))$',
+    mainfile_name_re=r'.*(synthesis\.json)$',
     eln_m_def=('nomad_combinatorial_thin_film.plugin.image_plugin.ImageDataset'),
     data_type='RGB image dataset',
 )
@@ -66,9 +66,7 @@ sulfurization_parser_entry_point = PortableElnParserEntryPoint(
         'Parser for PicoLog PLW sulfurization temperature measurements, '
         'including .zip, .sulferzip, .sulfurzip, and .sulfurizationzip archives.'
     ),
-    mainfile_name_re=(
-        r'(?i).*(?:\.plw|\.(?:zip|sulferzip|sulfurzip|sulfurizationzip))$'
-    ),
+    mainfile_name_re=r'(?i).*\.plw$',
     eln_m_def=('nomad_combinatorial_thin_film.plugin.sulfurization.SulfurizationRun'),
     data_type='Sulfurization measurement',
 )
@@ -105,8 +103,27 @@ rtp_parser_entry_point = RTPParserEntryPoint(
     name='RTPParser',
     description=(
         'Parser for rapid thermal processing JSON files '
-        'or .zip/.rtpzip archives containing process metadata and time-series measurements.'
+        'containing process metadata and time-series measurements.'
     ),
-    mainfile_name_re=r'(?i).*\.(?:json|zip|rtpzip)$',
+    mainfile_name_re=r'.*\.json$',
     mainfile_contents_re=r'"run_id"\s*:',
+)
+
+
+class TDBParserEntryPoint(ParserEntryPoint):
+    def load(self):
+        from nomad_combinatorial_thin_film.parser.tdb_parser import (
+            TDBParser,
+        )
+
+        return TDBParser(**self.dict())
+
+
+tdb_parser_entry_point = TDBParserEntryPoint(
+    name='TDBParser',
+    description=(
+        'Parser for Thermo-Calc Database (TDB) files '
+        'containing thermodynamic data and phase information.'
+    ),
+    mainfile_name_re=r'.*\.tdb$',
 )

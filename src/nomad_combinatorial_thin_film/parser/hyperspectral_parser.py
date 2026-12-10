@@ -130,6 +130,7 @@ def _build_hyperspectral_dataset_from_context(hdr_path, context, log):
         cube,
         wavelengths,
         log,
+        hdr_metadata=hdr,
     )
     measurement.label = (
         PurePosixPath(hdr_path).parent.name or PurePosixPath(hdr_path).stem

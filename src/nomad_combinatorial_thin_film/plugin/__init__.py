@@ -100,3 +100,16 @@ rtp_schema_package_entry_point = RTPSchemaPackageEntryPoint(
         'temperature programs, and process time-series data.'
     ),
 )
+
+
+class CalphadSchemaPackageEntryPoint(SchemaPackageEntryPoint):
+    def load(self):
+        from nomad_combinatorial_thin_film.plugin.calphad import m_package
+
+        return m_package
+
+
+calphad_schema_package_entry_point = CalphadSchemaPackageEntryPoint(
+    name='CalphadSchema',
+    description=('Schema package for Calphad calculations and phase diagram analysis.'),
+)

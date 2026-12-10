@@ -404,7 +404,7 @@ class HyperspectralDataset(PlotSection, ElnParserSection):
                     'measurements',
                 ]
             )
-        )
+        ),
     )
 
     name = Quantity(
@@ -515,6 +515,7 @@ class HyperspectralDataset(PlotSection, ElnParserSection):
                     cube,
                     wavelengths,
                     logger,
+                    hdr_metadata=hdr,
                 )
             )
 

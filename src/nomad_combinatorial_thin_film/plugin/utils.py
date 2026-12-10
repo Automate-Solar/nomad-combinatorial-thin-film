@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from nomad.datamodel.metainfo.plot import PlotlyFigure
 
 from nomad_combinatorial_thin_film.constants import (
@@ -246,13 +248,12 @@ def create_spatial_maps_plot(cube_path, hdr_path, logger=None):
             ),
         ]
         fig = make_subplots(
-            rows=1,
-            cols=3,
+            rows=3,
+            cols=1,
             subplot_titles=[item[1] for item in map_specs],
-            horizontal_spacing=0.12,
+            vertical_spacing=0.12,
         )
-        colorbar_x = [0.285, 0.64, 0.995]
-        for column, (values, title, colorscale, colorbar_title) in enumerate(
+        for row, (values, title, colorscale, colorbar_title) in enumerate(
             map_specs,
             start=1,
         ):
@@ -267,8 +268,9 @@ def create_spatial_maps_plot(cube_path, hdr_path, logger=None):
                     zmax=high,
                     colorbar=dict(
                         title=colorbar_title,
-                        x=colorbar_x[column - 1],
-                        len=0.78,
+                        x=1.02,
+                        y=1 - (row - 0.5) / 3,
+                        len=0.27,
                         thickness=12,
                         outlinewidth=0,
                     ),
@@ -278,30 +280,30 @@ def create_spatial_maps_plot(cube_path, hdr_path, logger=None):
                         f'{title}: %{{z:.4g}}<extra></extra>'
                     ),
                 ),
-                row=1,
-                col=column,
+                row=row,
+                col=1,
             )
             fig.update_xaxes(
                 title_text='Pixel X',
-                row=1,
-                col=column,
+                row=row,
+                col=1,
                 showgrid=False,
             )
             fig.update_yaxes(
-                title_text='Pixel Y' if column == 1 else None,
+                title_text='Pixel Y',
                 autorange='reversed',
-                scaleanchor='x' if column == 1 else f'x{column}',
+                scaleanchor='x' if row == 1 else f'x{row}',
                 scaleratio=1,
-                row=1,
-                col=column,
+                row=row,
+                col=1,
                 showgrid=False,
             )
 
         fig.update_layout(
             title='Spatial signal and spectral feature maps',
             template='plotly_white',
-            height=520,
-            margin=dict(l=60, r=90, t=90, b=55),
+            height=1050,
+            margin=dict(l=65, r=115, t=80, b=55),
         )
         return PlotlyFigure(
             label='Spatial spectral maps',
@@ -1341,14 +1343,100 @@ def create_hyperspectral_analysis_figures(cube_path, hdr_path, logger=None):
     return figures
 
 
-def create_hyperspectral_overview_figures(cube_path, hdr_path, logger=None):
+def create_hdr_metadata_figure(hdr, logger=None):
+    """Create a compact overview table from useful ENVI header properties."""
+    try:
+        import plotly.graph_objects as go
+
+        wavelength_range = hdr.get('wavelength range')
+        if wavelength_range in (None, ''):
+            wavelength_values = hdr.get('wavelength')
+            if isinstance(wavelength_values, str):
+                wavelength_values = wavelength_values.strip('{} \n').split(',')
+            if isinstance(wavelength_values, (list, tuple)) and wavelength_values:
+                try:
+                    wavelengths = [float(value) for value in wavelength_values]
+                    wavelength_range = f'{min(wavelengths):g}–{max(wavelengths):g}'
+                except (TypeError, ValueError):
+                    pass
+
+        properties = [
+            ('Lines', hdr.get('lines')),
+            ('Samples', hdr.get('samples')),
+            ('Bands', hdr.get('bands')),
+            ('Interleave', hdr.get('interleave')),
+            ('Data type', hdr.get('data type')),
+            ('Wavelength units', hdr.get('wavelength units')),
+            ('Wavelength range', wavelength_range),
+            ('Pixel size', hdr.get('pixel size')),
+            ('Frame rate', hdr.get('framerate')),
+            ('Gain', hdr.get('gain')),
+            ('Shutter', hdr.get('shutter')),
+            ('Temperature', hdr.get('temperature')),
+            ('Imager serial', hdr.get('imager serial number')),
+        ]
+        properties = [
+            (name, str(value)) for name, value in properties if value not in (None, '')
+        ]
+        if not properties:
+            return None
+
+        fig = go.Figure(
+            data=[
+                go.Table(
+                    columnwidth=[1, 2],
+                    header=dict(
+                        values=['HDR property', 'Value'],
+                        fill_color='#eaf0f5',
+                        align='left',
+                        font=dict(color='#243746', size=13),
+                    ),
+                    cells=dict(
+                        values=[
+                            [name for name, _ in properties],
+                            [value for _, value in properties],
+                        ],
+                        fill_color='white',
+                        align='left',
+                        height=26,
+                        font=dict(color='#243746', size=12),
+                    ),
+                )
+            ]
+        )
+        fig.update_layout(
+            title='Acquisition properties from ENVI header',
+            template='plotly_white',
+            height=max(300, 90 + 26 * len(properties)),
+            margin=dict(l=25, r=25, t=65, b=20),
+        )
+        return PlotlyFigure(label='HDR properties', figure=fig.to_plotly_json())
+    except Exception as exc:
+        if logger:
+            logger.warning('Could not create HDR metadata overview: %s', exc)
+        return None
+
+
+def create_hyperspectral_overview_figures(
+    cube_path, hdr_path, logger=None, hdr_metadata=None
+):
     figures = []
+
+    if hdr_metadata is None and isinstance(hdr_path, (str, bytes, Path)):
+        try:
+            from nomad_combinatorial_thin_film.parser.utils import read_envi_hdr
+
+            hdr_metadata = read_envi_hdr(str(hdr_path))
+        except Exception as exc:
+            if logger:
+                logger.warning('Could not read HDR metadata for overview: %s', exc)
 
     for figure in (
         create_mean_spectrum_plot(cube_path, hdr_path, logger),
         create_spatial_maps_plot(cube_path, hdr_path, logger),
         create_regional_spectra_plot(cube_path, hdr_path, logger),
         create_pca_rgb_plot(cube_path, logger),
+        create_hdr_metadata_figure(hdr_metadata, logger) if hdr_metadata else None,
     ):
         if figure:
             figures.append(figure)

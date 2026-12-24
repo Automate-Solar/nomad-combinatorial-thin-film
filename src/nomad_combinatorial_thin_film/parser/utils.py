@@ -24,16 +24,16 @@ from nomad_combinatorial_thin_film.plugin.hyperspectral_plugin import (
     HyperspectralMeasurement,
     HyperspectralRawData,
 )
-from nomad_combinatorial_thin_film.plugin.image_plugin import (
-    BoundingBox,
-    ImageData,
-    ImageDimensions,
-    ImageExperimentRun,
-    ImageMetadata,
-    ImageVisualization,
-    ManifestData,
-    RegionOfInterest,
-)
+#from nomad_combinatorial_thin_film.plugin.image_plugin import (
+#    BoundingBox,
+#    ImageData,
+#    ImageDimensions,
+#    ImageExperimentRun,
+#    ImageMetadata,
+#    ImageVisualization,
+#    ManifestData,
+#    RegionOfInterest,
+#)
 
 ENVI_DTYPE_MAP = {
     '12': np.uint16,

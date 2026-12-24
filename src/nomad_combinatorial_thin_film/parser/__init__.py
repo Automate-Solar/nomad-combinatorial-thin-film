@@ -1,11 +1,21 @@
 from nomad.config.models.plugins import ParserEntryPoint
 
 
-class ImageParserEntryPoint(ParserEntryPoint):
-    def load(self):
-        from nomad_combinatorial_thin_film.parser.image_parser import DataRootParser
+class RGBImageParserEntryPoint(ParserEntryPoint):
 
-        return DataRootParser(**self.dict())
+    def load(self):
+        from nomad_combinatorial_thin_film.parser.image_parser import (
+            RGBImageParser,
+        )
+
+        return RGBImageParser(**self.dict())
+
+
+image_parser_entry_point = RGBImageParserEntryPoint(
+    name='ImageParser',
+    description='Parser for RGB image datasets in .rgbzip directories.',
+    mainfile_name_re=r'(?i).*\.rgbzip[/\\][^/\\]+_rgb_metadata\.json$',
+)
 
 
 class HyperspectralParserEntryPoint(ParserEntryPoint):
@@ -15,13 +25,6 @@ class HyperspectralParserEntryPoint(ParserEntryPoint):
         )
 
         return HyperspectralRootParser(**self.dict())
-
-
-image_parser_entry_point = ImageParserEntryPoint(
-    name='ImageParser',
-    description='Parser for image datasets with metadata, ROI, and dimensions.',
-    mainfile_name_re=r'.*(synthesis\.json)$',
-)
 
 
 hyperspectral_parser_entry_point = HyperspectralParserEntryPoint(

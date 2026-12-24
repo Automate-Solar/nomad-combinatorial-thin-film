@@ -1,71 +1,211 @@
-import logging
-from pathlib import Path
-from typing import TYPE_CHECKING
+from nomad.datamodel.data import ArchiveSection, EntryData
+from nomad.datamodel.metainfo.annotations import ELNAnnotation, SectionProperties
+from nomad.datamodel.metainfo.plot import PlotSection
+from nomad.metainfo import Package, Quantity, Section, SubSection
 
-from nomad.parsing.parser import MatchingParser
 
-import nomad_combinatorial_thin_film.plugin.utils as plugin_utils
-from nomad_combinatorial_thin_film.parser.utils import (
-    find_image_folders,
-    find_synthesis_json,
-    parse_image_folder,
-    parse_synthesis_json,
+m_package = Package(
+    name='RGB Image Dataset Schema',
+    description='Schema for RGB camera images and acquisition metadata.',
 )
-from nomad_combinatorial_thin_film.plugin.image_plugin import ImageDataset
-
-if TYPE_CHECKING:
-    from nomad.datamodel.datamodel import EntryArchive
-
-logger_module = logging.getLogger(__name__)
 
 
-class DataRootParser(MatchingParser):
-    """Parser for sample folders with synthesis conditions and image data."""
+class RGBCameraMetadata(ArchiveSection):
+    """Camera identity and sensor configuration."""
 
-    def parse(
-        self,
-        mainfile: str,
-        archive: 'EntryArchive',
-        logger=None,
-        child_archives=None,
-    ) -> None:
-        log = logger or logger_module
-
-        if archive.data is not None:
-            log.debug('Archive already has data, skipping parse')
-            return
-
-        data_root = Path(mainfile).parent
-        log.info('Parsing image sample folder: %s', data_root)
-
-        try:
-            dataset = ImageDataset()
-            dataset.name = f'Image Dataset from {data_root.name}'
-
-            synthesis_json = find_synthesis_json(data_root)
-            if synthesis_json:
-                dataset.synthesis_conditions = parse_synthesis_json(synthesis_json, log)
-                log.info('Parsed synthesis conditions from %s', synthesis_json.name)
-
-            experiments = []
-            for image_folder in find_image_folders(data_root):
-                experiment = parse_image_folder(image_folder, data_root, log)
-                if experiment:
-                    experiments.append(experiment)
-
-            if not experiments:
-                log.warning('No image data folders found in %s', data_root)
-                archive.data = dataset
-                return
-
-            dataset.measurements = experiments
-            dataset.figures = plugin_utils.collect_image_dataset_figures(experiments)
-            archive.data = dataset
-
-            log.info(
-                'Successfully created dataset with %d image measurements',
-                len(experiments),
+    m_def = Section(
+        a_eln=ELNAnnotation(
+            properties=SectionProperties(
+                order=[
+                    'name',
+                    'model',
+                    'serial_number',
+                    'sensor_type',
+                    'sensor_width_pixels',
+                    'sensor_height_pixels',
+                    'bit_depth',
+                    'is_color_camera',
+                    'color_filter_array_phase',
+                ]
             )
+        )
+    )
 
-        except Exception as exc:
-            log.error('Error parsing image sample folder: %s', str(exc), exc_info=True)
+    name = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    model = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    serial_number = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    sensor_type = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+
+    sensor_width_pixels = Quantity(type=int, a_eln={'component': 'NumberEditQuantity'})
+    sensor_height_pixels = Quantity(type=int, a_eln={'component': 'NumberEditQuantity'})
+    bit_depth = Quantity(type=int, a_eln={'component': 'NumberEditQuantity'})
+    is_color_camera = Quantity(type=bool, a_eln={'component': 'BoolEditQuantity'})
+    color_filter_array_phase = Quantity(
+        type=str, a_eln={'component': 'StringEditQuantity'}
+    )
+
+
+class RGBAcquisitionMetadata(ArchiveSection):
+    """Camera acquisition settings."""
+
+    m_def = Section(
+        a_eln=ELNAnnotation(
+            properties=SectionProperties(
+                order=[
+                    'acquisition_timestamp',
+                    'instrument_id',
+                    'machine_id',
+                    'operation',
+                    'exposure_time_ms',
+                    'requested_exposure_ms',
+                    'gain',
+                    'black_level',
+                    'roi',
+                ]
+            )
+        )
+    )
+
+    acquisition_timestamp = Quantity(
+        type=str, a_eln={'component': 'StringEditQuantity'}
+    )
+    instrument_id = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    machine_id = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    operation = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+
+    exposure_time_ms = Quantity(
+        type=float,
+        unit='millisecond',
+        a_eln={'component': 'NumberEditQuantity'},
+    )
+    requested_exposure_ms = Quantity(
+        type=float,
+        unit='millisecond',
+        a_eln={'component': 'NumberEditQuantity'},
+    )
+    gain = Quantity(type=float, a_eln={'component': 'NumberEditQuantity'})
+    black_level = Quantity(type=float, a_eln={'component': 'NumberEditQuantity'})
+
+    roi = Quantity(
+        type=int,
+        shape=[4],
+        description='Camera ROI: [x_min, y_min, x_max, y_max].',
+        a_eln={'component': 'NumberEditQuantity'},
+    )
+
+
+class RGBImageMetadata(ArchiveSection):
+    """Properties of the saved PNG image."""
+
+    m_def = Section(
+        a_eln=ELNAnnotation(
+            properties=SectionProperties(
+                order=[
+                    'filename',
+                    'format',
+                    'mode',
+                    'width_pixels',
+                    'height_pixels',
+                    'channels',
+                    'shape',
+                    'dtype',
+                    'bits_per_channel',
+                ]
+            )
+        )
+    )
+
+    filename = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    format = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    mode = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+
+    width_pixels = Quantity(type=int, a_eln={'component': 'NumberEditQuantity'})
+    height_pixels = Quantity(type=int, a_eln={'component': 'NumberEditQuantity'})
+    channels = Quantity(type=int, a_eln={'component': 'NumberEditQuantity'})
+
+    shape = Quantity(
+        type=int,
+        shape=['*'],
+        a_eln={'component': 'NumberEditQuantity'},
+    )
+
+    dtype = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    bits_per_channel = Quantity(
+        type=int, a_eln={'component': 'NumberEditQuantity'}
+    )
+
+
+class RGBImage(ArchiveSection):
+    """Image file and its metadata."""
+
+    m_def = Section(
+        a_eln=ELNAnnotation(
+            properties=SectionProperties(order=['image_file', 'metadata'])
+        )
+    )
+
+    image_file = Quantity(
+        type=str,
+        description='PNG image displayed in the ELN.',
+        a_eln={'component': 'FileEditQuantity'},
+    )
+
+    metadata = SubSection(section_def=RGBImageMetadata)
+
+
+class ImageDataset(PlotSection, EntryData):
+    """One RGB camera acquisition represented as one NOMAD entry."""
+
+    m_def = Section(
+        a_eln=ELNAnnotation(
+            properties=SectionProperties(
+                order=[
+                    'name',
+                    'experiment_id',
+                    'experiment_name',
+                    'sample_id',
+                    'task_id',
+                    'experiment_folder',
+                    'acquisition',
+                    'camera',
+                    'image',
+                    'metadata_file',
+                    'raw_metadata_json',
+                    'user_notes',
+                ]
+            )
+        )
+    )
+
+    name = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    experiment_id = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    experiment_name = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    sample_id = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    task_id = Quantity(type=str, a_eln={'component': 'StringEditQuantity'})
+    experiment_folder = Quantity(
+        type=str, a_eln={'component': 'StringEditQuantity'}
+    )
+
+    acquisition = SubSection(section_def=RGBAcquisitionMetadata)
+    camera = SubSection(section_def=RGBCameraMetadata)
+    image = SubSection(section_def=RGBImage)
+
+    metadata_file = Quantity(
+        type=str,
+        description='Original acquisition metadata JSON file.',
+        a_eln={'component': 'FileEditQuantity'},
+    )
+
+    raw_metadata_json = Quantity(
+        type=str,
+        description='Complete original JSON metadata.',
+        a_eln={'component': 'StringEditQuantity'},
+    )
+
+    user_notes = Quantity(
+        type=str,
+        a_eln={'component': 'RichTextEditQuantity'},
+    )
+
+
+m_package.__init_metainfo__()

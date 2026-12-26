@@ -1234,7 +1234,18 @@ def create_image_plot(npy_path, roi=None, logger=None):
         import numpy as np
         import plotly.graph_objects as go
 
-        image_array = np.load(str(npy_path), mmap_mode='r')
+        image_path = Path(npy_path)
+        if image_path.suffix.lower() == '.npy':
+            image_array = np.load(str(image_path), mmap_mode='r')
+        else:
+            from PIL import Image
+
+            with Image.open(image_path) as source_image:
+                image_to_plot = source_image
+                if source_image.mode not in {'L', 'RGB', 'RGBA'}:
+                    image_to_plot = source_image.convert('RGB')
+                image_array = np.asarray(image_to_plot)
+
         if image_array.size == 0 or len(image_array.shape) < MIN_IMAGE_DIMENSIONS:
             return []
 
@@ -1291,7 +1302,7 @@ def create_image_plot(npy_path, roi=None, logger=None):
             )
 
         fig.update_layout(
-            title='Image preview',
+            title=image_path.name,
             template='plotly_white',
             dragmode='zoom',
             hovermode='closest',

@@ -29,7 +29,6 @@ from nomad.metainfo import Package, Quantity, Section, SubSection
 import nomad_combinatorial_thin_film.plugin.utils as plu
 from nomad_combinatorial_thin_film.categories import Uppsala
 from nomad_combinatorial_thin_film.plugin.eln_utils import (
-    register_derived_upload_file,
     replace_section_data,
 )
 
@@ -358,108 +357,6 @@ class ImageMetadata(ArchiveSection):
         super().normalize(archive, logger)
 
 
-class ManifestData(ArchiveSection):
-    """
-    Experiment parameters and conditions from manifest.csv file.
-    """
-
-    m_def = Section(
-        a_eln=ELNAnnotation(
-            properties=SectionProperties(
-                order=[
-                    'Date',
-                    'Cu_source_power',
-                    'Sn_source_power',
-                    'Zn_source_power',
-                    'Pressure',
-                    'Source_temperature',
-                    'Process_temperature',
-                ],
-            ),
-        ),
-    )
-
-    Date = Quantity(
-        type=str,
-        description='Date of the measurement',
-        a_eln={'component': 'StringEditQuantity'},
-    )
-
-    Cu_source_power = Quantity(
-        type=float,
-        unit='watt',
-        description='Cu source power',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Sn_source_power = Quantity(
-        type=float,
-        unit='watt',
-        description='Sn source power',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Zn_source_power = Quantity(
-        type=float,
-        unit='watt',
-        description='Zn source power',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Pressure = Quantity(
-        type=float,
-        unit='pascal',
-        description='Chamber pressure',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Source_temperature = Quantity(
-        type=float,
-        unit='kelvin',
-        description='Source temperature',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Process_temperature = Quantity(
-        type=float,
-        unit='kelvin',
-        description='Process temperature',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Chamber_pressure = Quantity(
-        type=float,
-        unit='pascal',
-        description='Chamber pressure during process',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Process_time = Quantity(
-        type=float,
-        unit='second',
-        description='Process time',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Cooling_time = Quantity(
-        type=float,
-        unit='second',
-        description='Cooling time',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    Cooling_rate = Quantity(
-        type=float,
-        unit='kelvin / second',
-        description='Cooling rate',
-        a_eln={'component': 'NumberEditQuantity'},
-    )
-
-    def normalize(self, archive: 'EntryArchive', logger: 'BoundLogger') -> None:
-        """Normalize manifest data."""
-        super().normalize(archive, logger)
-
-
 class ImageVisualization(ArchiveSection):
     """
     Image visualization section containing PNG preview for display.
@@ -566,7 +463,6 @@ class ImageExperimentRun(ArchiveSection):
                 order=[
                     'timestamp',
                     'name',
-                    #'manifest_data',
                     'metadata',
                     'image',
                 ]
@@ -584,11 +480,6 @@ class ImageExperimentRun(ArchiveSection):
         type=str,
         description='A descriptive name for the experiment run.',
         a_eln={'component': 'StringEditQuantity'},
-    )
-
-    manifest_data = SubSection(
-        section_def=ManifestData,
-        description='Experiment parameters from manifest file.',
     )
 
     metadata = SubSection(
@@ -637,7 +528,6 @@ class ImageDataset(PlotSection, ElnParserSection):
                     'name',
                     'user_notes',
                     'reload_action',
-                    'synthesis_conditions',
                     'measurements',
                 ]
             )
@@ -675,11 +565,6 @@ class ImageDataset(PlotSection, ElnParserSection):
         repeats=True,
     )
 
-    synthesis_conditions = SubSection(
-        section_def=ManifestData,
-        description='Sample-level synthesis conditions parsed from the root JSON file.',
-    )
-
     def normalize(self, archive: 'EntryArchive', logger: 'BoundLogger') -> None:
         """Load source data once and refresh plots from the current ELN values."""
         if self.reload_action is None:
@@ -693,57 +578,75 @@ class ImageDataset(PlotSection, ElnParserSection):
             self.refresh_plots(archive, logger)
 
     def reload_from_source(self, archive: 'EntryArchive', logger: 'BoundLogger'):
-        """Replace source-derived values and figures from the uploaded files."""
+        """Extract and parse an RGB image archive."""
         if not self.data_file:
-            logger.warning('No source image file is assigned; cannot reload data.')
+            logger.warning('No RGB image archive assigned.')
+            return
+
+        if not str(self.data_file).lower().endswith('.rgbzip'):
+            logger.error('Only .rgbzip files are supported.')
             return
 
         from nomad_combinatorial_thin_film.parser.archive_utils import (
-            normalize_raw_path,
+            extract_zip_to_upload,
+            is_metadata_json,
         )
         from nomad_combinatorial_thin_film.parser.image_parser import (
             build_image_dataset,
         )
 
-        source_path = Path(archive.m_context.raw_path()) / normalize_raw_path(
-            self.data_file
-        )
-        if str(self.data_file).lower().endswith(('.zip', '.imagezip')):
-            from nomad_combinatorial_thin_film.parser.archive_utils import (
-                extract_zip_to_upload,
-            )
+        raw_root = Path(archive.m_context.raw_path())
 
-            extracted_files = extract_zip_to_upload(
-                archive.m_context,
-                self.data_file,
-            )
-            synthesis_files = [
-                path
-                for path in extracted_files
-                if path.name.lower() == 'synthesis.json'
-            ]
-            if not synthesis_files:
-                logger.error('Image archive contains no synthesis.json file.')
-                return
-            source_path = synthesis_files[0]
-        parsed_dataset = build_image_dataset(
-            source_path.parent,
-            logger,
-            upload_root=Path(archive.m_context.raw_path()),
+        extracted_files = extract_zip_to_upload(
+            archive.m_context,
+            self.data_file,
+            process_files=False,
         )
-        if parsed_dataset is None:
+
+        metadata_files = [
+            path
+            for path in extracted_files
+            if is_metadata_json(path.name)
+        ]
+
+        png_files = [
+            path
+            for path in extracted_files
+            if path.suffix.lower() == '.png'
+        ]
+
+        if not metadata_files:
+            logger.error('RGB archive does not contain metadata.json.')
             return
 
-        for measurement in parsed_dataset.measurements:
-            image = measurement.image
-            if image is None:
-                continue
-            register_derived_upload_file(archive, image.image_preview)
-            if image.visualization is not None:
-                register_derived_upload_file(
-                    archive,
-                    image.visualization.image_file,
-                )
+        if not png_files:
+            logger.error('RGB archive does not contain a PNG image.')
+            return
+
+        # Pair metadata with a PNG from the same archive directory.
+        paired_metadata = [
+            path
+            for path in metadata_files
+            if any(png.parent == path.parent for png in png_files)
+        ]
+        if not paired_metadata:
+            logger.error(
+                'metadata.json and PNG image must be in the same folder.'
+            )
+            return
+
+        metadata_path = paired_metadata[0]
+        image_folder = metadata_path.parent
+
+        parsed_dataset = build_image_dataset(
+            image_folder,
+            logger,
+            upload_root=raw_root,
+        )
+
+        if parsed_dataset is None or not parsed_dataset.measurements:
+            logger.error('Could not create an RGB image measurement.')
+            return
 
         replace_section_data(
             self,
@@ -755,6 +658,7 @@ class ImageDataset(PlotSection, ElnParserSection):
                 'reload_action',
             },
         )
+
         self.source_loaded = True
         self.refresh_plots(archive, logger)
 
@@ -763,10 +667,12 @@ class ImageDataset(PlotSection, ElnParserSection):
         raw_root = Path(archive.m_context.raw_path())
         for measurement in self.measurements:
             image = measurement.image
-            if image is None or not image.image_array:
+            if image is None:
                 continue
-            npy_path = raw_root / image.image_array
-            image.create_image_plot(npy_path, logger)
+
+            image_path = image.image_array or image.image_preview
+            if image_path:
+                image.create_image_plot(raw_root / image_path, logger)
 
         self.figures = plu.collect_image_dataset_figures(self.measurements)
 

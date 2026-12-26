@@ -1,3 +1,4 @@
+
 [build-system]
 requires = ["setuptools>=61.0.0", "setuptools-scm>=8.0"]
 build-backend = "setuptools.build_meta"
@@ -9,10 +10,9 @@ classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-
 ]
 name = "nomad-combinatorial-thin-film"
-description = "nomad image"
+description = "NOMAD plugin for combinatorial thin-film experiments"
 version = "0.1.0"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -27,6 +27,7 @@ dependencies = [
     "nomad-lab>=1.4.1",
     "pandas",
     "numpy",
+    "PyYAML",
     "nomad-material-processing>=1.0.4",
     "nomad-measurements>=1.3.3",
     "fairmat-readers-xrd>=0.0.6",
@@ -54,11 +55,10 @@ dev = [
 
 [tool.uv]
 extra-index-url = [
-  "https://gitlab.mpcdf.mpg.de/api/v4/projects/2187/packages/pypi/simple",
+    "https://gitlab.mpcdf.mpg.de/api/v4/projects/2187/packages/pypi/simple",
 ]
 
 [tool.ruff]
-# Exclude a variety of commonly ignored directories.
 exclude = [
     ".bzr",
     ".direnv",
@@ -83,58 +83,47 @@ exclude = [
     "venv",
 ]
 
-# Same as Black.
 line-length = 88
 indent-width = 4
 
 
 [tool.ruff.lint]
 select = [
-    # pycodestyle
     "E",
-    # Pyflakes
     "F",
-    # pyupgrade
     "UP",
-    # isort
     "I",
-    # pylint
     "PL",
 ]
 
 ignore = [
-    "F403", # 'from module import *' used; unable to detect undefined names
-    "PLC0415", # `import` should be at the top-level of a file
-    "E501", # line too long
+    "F403",
+    "PLC0415",
+    "E501",
 ]
 
 fixable = ["ALL"]
-
-# Allow unused variables when underscore-prefixed.
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
+
 [tool.ruff.lint.per-file-ignores]
-"__init__.py" = ["PLC0415"] # import-outside-top-level
+"__init__.py" = ["PLC0415"]
 
-# this is entirely optional, you can remove this if you wish to
+
 [tool.ruff.format]
-# use single quotes for strings.
 quote-style = "single"
-
-# indent with spaces, rather than tabs.
 indent-style = "space"
-
-# Like Black, respect magic trailing commas.
 skip-magic-trailing-comma = false
-
-# Like Black, automatically detect the appropriate line ending.
 line-ending = "auto"
+
 
 [tool.setuptools]
 package-dir = { "" = "src" }
 
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
 
 [project.entry-points.'nomad.plugin']
 hyperspectral_parser = "nomad_combinatorial_thin_film.parser:hyperspectral_parser_entry_point"
@@ -146,23 +135,15 @@ experiment_plan_schema = "nomad_combinatorial_thin_film.plugin:experiment_plan_s
 experiment_plan_parser = "nomad_combinatorial_thin_film.parser:experiment_plan_parser_entry_point"
 dtu_xrd_schema = "nomad_combinatorial_thin_film.plugin:xrd_schema_package_entry_point"
 sulfurization_schema = "nomad_combinatorial_thin_film.plugin:sulfurization_schema_package_entry_point"
-
 sulfurization_parser = "nomad_combinatorial_thin_film.parser:sulfurization_parser_entry_point"
 xrd_schema = "nomad_combinatorial_thin_film.plugin:xrd_schema_package_entry_point"
-#xrd_parser = "nomad_combinatorial_thin_film.parser:xrd_parser_entry_point"
 xrd = "nomad_combinatorial_thin_film.parser:xrd_parser_entry_point"
-
-
 rtp_schema = "nomad_combinatorial_thin_film.plugin:rtp_schema_package_entry_point"
 rtp_parser = "nomad_combinatorial_thin_film.parser:rtp_parser_entry_point"
-
 combinatorial_experiments = "nomad_combinatorial_thin_film.plugin.apps:experiment_app"
-
 calphad_schema = "nomad_combinatorial_thin_film.plugin:calphad_schema_package_entry_point"
-
 tdb_parser = "nomad_combinatorial_thin_film.parser:tdb_parser_entry_point"
 
-[tool.cruft]
-# Avoid updating workflow files, this leads to permissions issues
-skip = [".github/*"]
 
+[tool.cruft]
+skip = [".github/*"]

@@ -1,3 +1,4 @@
+
 """NOMAD search app for the Uppsala combinatorial thin-film workflow."""
 
 from nomad.config.models.plugins import AppEntryPoint
@@ -16,15 +17,23 @@ from nomad.config.models.ui import (
 # Schema references
 # ---------------------------------------------------------------------
 
+EXPERIMENT_WORKFLOW_SCHEMA = (
+    'nomad_combinatorial_thin_film.plugin.experiment_plan.ExperimentWorkflow'
+)
+
+IMAGE_SCHEMA = (
+    'nomad_combinatorial_thin_film.plugin.image_plugin.ImageDataset'
+)
+
 SCHEMAS = [
-    ('nomad_combinatorial_thin_film.plugin.experiment_plan.SputteringExperimentPlan'),
-    ('nomad_combinatorial_thin_film.plugin.sputter.UppsalaSputtering'),
-    ('nomad_combinatorial_thin_film.plugin.xrd.XRDRun'),
-    ('nomad_combinatorial_thin_film.plugin.xrd_plugin.DTUXRDMeasurement'),
-    ('nomad_combinatorial_thin_film.plugin.rtp.RTPRun'),
-    ('nomad_combinatorial_thin_film.plugin.sulfurization.SulfurizationRun'),
-    ('nomad_combinatorial_thin_film.plugin.hyperspectral_plugin.HyperspectralDataset'),
-    ('nomad_combinatorial_thin_film.plugin.image_plugin.ImageDataset'),
+    EXPERIMENT_WORKFLOW_SCHEMA,
+    'nomad_combinatorial_thin_film.plugin.sputter.UppsalaSputtering',
+    'nomad_combinatorial_thin_film.plugin.xrd.XRDRun',
+    'nomad_combinatorial_thin_film.plugin.xrd_plugin.DTUXRDMeasurement',
+    'nomad_combinatorial_thin_film.plugin.rtp.RTPRun',
+    'nomad_combinatorial_thin_film.plugin.sulfurization.SulfurizationRun',
+    'nomad_combinatorial_thin_film.plugin.hyperspectral_plugin.HyperspectralDataset',
+    IMAGE_SCHEMA,
 ]
 
 
@@ -108,16 +117,51 @@ experiment_app = AppEntryPoint(
         Central overview of the Uppsala combinatorial thin-film
         research workflow.
 
-        Search experiment plans, sputtering records, XRD measurements,
-        RTP processes, sulfurization measurements, hyperspectral
-        datasets, and image datasets from one interface.
+        Search live experiment workflows, sputtering records, XRD
+        measurements, RTP processes, sulfurization measurements,
+        hyperspectral datasets, and image datasets from one interface.
         """,
         # Search across all registered workflow schemas.
         search_quantities=SearchQuantities(
             include=[f'*#{schema}' for schema in SCHEMAS],
         ),
-        # Common columns available across NOMAD entries.
+        # Common columns and image-specific metadata.
         columns=[
+            Column(
+                search_quantity=(
+                    f'data.measurements[*].metadata.timestamp#{IMAGE_SCHEMA}'
+                ),
+                selected=True,
+                label='Image acquisition time',
+            ),
+            Column(
+                search_quantity=(
+                    f'data.measurements[*].metadata.exposure_ms#{IMAGE_SCHEMA}'
+                ),
+                selected=True,
+                label='Image exposure (ms)',
+            ),
+            Column(
+                search_quantity=(
+                    f'data.measurements[*].metadata.gain#{IMAGE_SCHEMA}'
+                ),
+                selected=True,
+                label='Image gain',
+            ),
+            Column(
+                search_quantity=(
+                    f'data.measurements[*].image.dimensions.width#{IMAGE_SCHEMA}'
+                ),
+                selected=True,
+                label='Image width',
+            ),
+            Column(
+                search_quantity=(
+                    f'data.measurements[*].image.dimensions.height#{IMAGE_SCHEMA}'
+                ),
+                selected=True,
+                label='Image height',
+            ),
             Column(
                 search_quantity='entry_name',
                 selected=True,

@@ -1,10 +1,8 @@
 import json
 import math
-import re
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import plotly.graph_objects as go
 from nomad.datamodel.metainfo.plot import PlotlyFigure
 from PIL import Image
@@ -12,11 +10,10 @@ from plotly.subplots import make_subplots
 
 from nomad_combinatorial_thin_film.constants import (
     CHANNEL_AXIS,
-    COLOR_IMAGE_DIMENSIONS,
     GRAYSCALE_CHANNELS,
     MIN_IMAGE_DIMENSIONS,
-    RGB_CHANNELS,
 )
+from nomad_combinatorial_thin_film.parser.archive_utils import is_metadata_json
 from nomad_combinatorial_thin_film.plugin.hyperspectral_plugin import (
     AcquisitionMetadata,
     CubeMetadata,
@@ -31,7 +28,6 @@ from nomad_combinatorial_thin_film.plugin.image_plugin import (
     ImageExperimentRun,
     ImageMetadata,
     ImageVisualization,
-    ManifestData,
     RegionOfInterest,
 )
 
@@ -470,11 +466,7 @@ if __name__ == '__main__':
 # ============================================================
 
 
-METADATA_NAMES = ('metadata.json',)
-NPY_NAMES = ('image_raw.npy', 'raw_image.npy')
 PNG_NAMES = ('image_preview.png', 'preview.png', 'image.png')
-IMAGE_FOLDER_HINTS = ('image data', 'image_data', 'images', 'image')
-TIMESTAMP_PATTERN = re.compile(r'^\d{8}_\d{6}$')
 
 
 def relative_upload_path(path: Path, root: Path) -> str:
@@ -523,161 +515,39 @@ def safe_bool(value):
 # ============================================================
 
 
-def find_synthesis_json(data_root: Path) -> Path | None:
-    json_files = [
-        path
-        for path in data_root.glob('*.json')
-        if path.name.lower() not in METADATA_NAMES
-    ]
-    if not json_files:
-        return None
-
-    preferred_terms = ('synth', 'synthesis', 'condition', 'conditions')
-    for path in sorted(json_files):
-        if any(term in path.stem.lower() for term in preferred_terms):
-            return path
-
-    return sorted(json_files)[0]
-
-
 def find_image_folders(data_root: Path) -> list[Path]:
-    folders: list[Path] = []
+    """Find directories containing metadata.json and a PNG side by side."""
+    candidates = [data_root]
+    if data_root.is_dir():
+        candidates.extend(path for path in data_root.rglob('*') if path.is_dir())
 
-    for folder in sorted(path for path in data_root.iterdir() if path.is_dir()):
-        if folder.name.startswith('.'):
-            continue
-
-        has_image_files = (
-            find_metadata_file(folder) is not None or find_npy_file(folder) is not None
-        )
-        has_layout_hint = folder.name.lower() in IMAGE_FOLDER_HINTS
-        has_timestamp_name = TIMESTAMP_PATTERN.match(folder.name) is not None
-
-        if has_image_files or has_layout_hint or has_timestamp_name:
-            folders.append(folder)
-
-    return folders
+    return [
+        folder
+        for folder in candidates
+        if find_metadata_file(folder) is not None and find_png_file(folder) is not None
+    ]
 
 
 def find_metadata_file(folder: Path) -> Path | None:
-    for name in METADATA_NAMES:
-        path = folder / name
-        if path.exists():
-            return path
-    candidates = sorted(folder.glob('*metadata*.json'))
-    return candidates[0] if candidates else None
-
-
-def find_npy_file(folder: Path) -> Path | None:
-    for name in NPY_NAMES:
-        path = folder / name
-        if path.exists():
-            return path
-    candidates = sorted(folder.glob('*image*.npy'))
+    if not folder.is_dir():
+        return None
+    candidates = sorted(
+        path
+        for path in folder.iterdir()
+        if path.is_file() and is_metadata_json(path.name)
+    )
     return candidates[0] if candidates else None
 
 
 def find_png_file(folder: Path) -> Path | None:
-    for name in PNG_NAMES:
-        path = folder / name
-        if path.exists():
-            return path
-    candidates = sorted(folder.glob('*.png'))
+    if not folder.is_dir():
+        return None
+    preferred = {name.lower() for name in PNG_NAMES}
+    candidates = sorted(
+        (path for path in folder.iterdir() if path.is_file() and path.suffix.lower() == '.png'),
+        key=lambda path: (path.name.lower() not in preferred, path.name.lower()),
+    )
     return candidates[0] if candidates else None
-
-
-def experiment_name(image_folder: Path) -> str:
-    if image_folder.name.lower() in IMAGE_FOLDER_HINTS:
-        return 'Image data'
-    return f'Experiment {image_folder.name}'
-
-
-def parse_manifest(csv_path: Path, log) -> ManifestData | None:
-    try:
-        df = pd.read_csv(csv_path)
-        if df.empty:
-            log.debug('Manifest CSV is empty: %s', csv_path)
-            return None
-
-        row = df.iloc[0]
-        manifest = ManifestData()
-        mapping = {
-            'Date': 'Date',
-            'Cu_source_power': 'Cu_source_power',
-            'Sn_source_power': 'Sn_source_power',
-            'Zn_source_power': 'Zn_source_power',
-            'Pressure': 'Pressure',
-            'Source_temperature': 'Source_temperature',
-            'Process_temperature': 'Process_temperature',
-            'Chamber_pressure': 'Chamber_pressure',
-            'Process_time': 'Process_time',
-            'Cooling_time': 'Cooling_time',
-            'Cooling_rate': 'Cooling_rate',
-        }
-
-        for csv_col, field_name in mapping.items():
-            if csv_col in row.index and pd.notna(row[csv_col]):
-                set_manifest_value(manifest, field_name, row[csv_col], log)
-
-        return manifest
-
-    except Exception as exc:
-        log.error('Error parsing manifest %s: %s', csv_path, str(exc))
-        return None
-
-
-def parse_synthesis_json(json_path: Path, log) -> ManifestData | None:
-    try:
-        with open(json_path) as file:
-            data = json.load(file)
-
-        manifest = ManifestData()
-        mapping = {
-            'date': 'Date',
-            'Date': 'Date',
-            'cu_source_power': 'Cu_source_power',
-            'Cu_source_power': 'Cu_source_power',
-            'sn_source_power': 'Sn_source_power',
-            'Sn_source_power': 'Sn_source_power',
-            'zn_source_power': 'Zn_source_power',
-            'Zn_source_power': 'Zn_source_power',
-            'pressure_mtorr': 'Pressure',
-            'Pressure': 'Pressure',
-            'source_temperature_degc': 'Source_temperature',
-            'Source_temperature': 'Source_temperature',
-            'process_temperature_degc': 'Process_temperature',
-            'Process_temperature': 'Process_temperature',
-            'chamber_pressure_mbar': 'Chamber_pressure',
-            'Chamber_pressure': 'Chamber_pressure',
-            'process_time_min': 'Process_time',
-            'Process_time': 'Process_time',
-            'cooling_time_min': 'Cooling_time',
-            'Cooling_time': 'Cooling_time',
-            'cooling_rate_degc_min': 'Cooling_rate',
-            'Cooling_rate': 'Cooling_rate',
-        }
-
-        for json_key, field_name in mapping.items():
-            if json_key in data:
-                set_manifest_value(manifest, field_name, data[json_key], log)
-
-        return manifest
-
-    except Exception as exc:
-        log.error('Error parsing synthesis JSON %s: %s', json_path, str(exc))
-        return None
-
-
-def set_manifest_value(manifest: ManifestData, field_name: str, value, log):
-    if value in (None, '', '-'):
-        return
-    try:
-        if field_name == 'Date':
-            setattr(manifest, field_name, str(value))
-        else:
-            setattr(manifest, field_name, to_float(value))
-    except (ValueError, TypeError):
-        log.warning('Could not convert manifest field %s=%s', field_name, value)
 
 
 def parse_metadata(
@@ -687,15 +557,43 @@ def parse_metadata(
         with open(json_path) as file:
             data = json.load(file)
 
+        if not isinstance(data, dict):
+            raise ValueError('metadata.json must contain a JSON object.')
+
+        camera = data.get('camera') if isinstance(data.get('camera'), dict) else {}
+        image = data.get('image') if isinstance(data.get('image'), dict) else {}
+        settings = (
+            data.get('requested_settings')
+            if isinstance(data.get('requested_settings'), dict)
+            else {}
+        )
+
         metadata = ImageMetadata()
-        metadata.timestamp = str(data.get('timestamp', ''))
-        metadata.exposure_ms = to_float(data.get('exposure_ms', 0.0))
-        metadata.gain = to_float(data.get('gain', 0))
-        metadata.bit_depth = int(to_float(data.get('bit_depth', 8)))
-        metadata.shape = data.get('shape', [])
-        metadata.is_color = bool(data.get('is_color', False))
-        metadata.min = to_float(data.get('min', 0))
-        metadata.max = to_float(data.get('max', 255))
+        metadata.timestamp = str(
+            data.get('acquisition_timestamp') or data.get('timestamp') or ''
+        )
+        exposure_ms = settings.get('exposure_ms', data.get('exposure_ms'))
+        if exposure_ms is None and camera.get('exposure_time_us') is not None:
+            exposure_us = safe_float(camera['exposure_time_us'])
+            exposure_ms = exposure_us / 1000 if exposure_us is not None else None
+        metadata.exposure_ms = safe_float(exposure_ms)
+        metadata.gain = safe_float(
+            camera.get('gain', settings.get('gain', data.get('gain')))
+        )
+        metadata.bit_depth = safe_int(
+            image.get('bits_per_channel', camera.get('bit_depth', data.get('bit_depth')))
+        )
+        shape = image.get('shape', data.get('shape'))
+        metadata.shape = (
+            [safe_int(value) for value in shape]
+            if isinstance(shape, (list, tuple))
+            else []
+        )
+        metadata.is_color = safe_bool(
+            camera.get('is_color_camera', data.get('is_color'))
+        )
+        metadata.min = safe_float(data.get('min'))
+        metadata.max = safe_float(data.get('max'))
 
         image_data = extract_image_data(data)
         return metadata, image_data, data
@@ -718,10 +616,10 @@ def extract_image_data(metadata_dict: dict) -> ImageData:
             if len(shape) > CHANNEL_AXIS
             else GRAYSCALE_CHANNELS
         )
-        dimensions.bit_depth = int(to_float(metadata_dict.get('bit_depth', 8)))
-        dimensions.is_color = bool(metadata_dict.get('is_color', False))
-        dimensions.pixel_value_min = int(to_float(metadata_dict.get('min', 0)))
-        dimensions.pixel_value_max = int(to_float(metadata_dict.get('max', 255)))
+        dimensions.bit_depth = safe_int(metadata_dict.get('bit_depth'))
+        dimensions.is_color = safe_bool(metadata_dict.get('is_color'))
+        dimensions.pixel_value_min = safe_int(metadata_dict.get('min'))
+        dimensions.pixel_value_max = safe_int(metadata_dict.get('max'))
         image_data.dimensions = dimensions
 
     circular_roi = metadata_dict.get('circular_roi', {})
@@ -750,75 +648,33 @@ def extract_image_data(metadata_dict: dict) -> ImageData:
     return image_data
 
 
-def dimensions_from_npy(
-    npy_path: Path, metadata_dict: dict, log
-) -> ImageDimensions | None:
-    try:
-        image_array = np.load(str(npy_path), mmap_mode='r')
-        if len(image_array.shape) < MIN_IMAGE_DIMENSIONS:
-            return None
+def dimensions_from_png(png_path: Path) -> ImageDimensions:
+    """Read image dimensions and pixel range directly from a PNG preview."""
+    with Image.open(png_path) as image:
+        channels = len(image.getbands())
+        extrema = image.getextrema()
+        extrema_values = (
+            [value for pair in extrema for value in pair]
+            if channels > 1
+            else list(extrema)
+        )
+
+        if image.mode.startswith('I;16'):
+            bit_depth = 16
+        elif image.mode in {'I', 'F'}:
+            bit_depth = 32
+        else:
+            bit_depth = 8
 
         dimensions = ImageDimensions()
-        dimensions.height = int(image_array.shape[0])
-        dimensions.width = int(image_array.shape[1])
-        dimensions.channels = (
-            int(image_array.shape[CHANNEL_AXIS])
-            if len(image_array.shape) > CHANNEL_AXIS
-            else GRAYSCALE_CHANNELS
-        )
-        dimensions.bit_depth = int(to_float(metadata_dict.get('bit_depth', 8)))
-        dimensions.is_color = dimensions.channels > 1
-        dimensions.pixel_value_min = int(np.min(image_array))
-        dimensions.pixel_value_max = int(np.max(image_array))
+        dimensions.height = image.height
+        dimensions.width = image.width
+        dimensions.channels = channels
+        dimensions.bit_depth = bit_depth
+        dimensions.is_color = channels > 1
+        dimensions.pixel_value_min = int(min(extrema_values))
+        dimensions.pixel_value_max = int(max(extrema_values))
         return dimensions
-    except Exception as exc:
-        log.warning('Could not derive dimensions from %s: %s', npy_path, str(exc))
-        return None
-
-
-def convert_npy_to_png(npy_path: Path, log) -> Path | None:
-    try:
-        image_array = np.load(str(npy_path))
-        if image_array.size == 0:
-            log.warning('Image array is empty: %s', npy_path)
-            return None
-
-        if (
-            len(image_array.shape) == COLOR_IMAGE_DIMENSIONS
-            and image_array.shape[CHANNEL_AXIS] >= RGB_CHANNELS
-        ):
-            img_normalized = normalize_array(image_array[:, :, :RGB_CHANNELS])
-            img = Image.fromarray(img_normalized.astype(np.uint8), mode='RGB')
-        elif (
-            len(image_array.shape) == COLOR_IMAGE_DIMENSIONS
-            and image_array.shape[CHANNEL_AXIS] == GRAYSCALE_CHANNELS
-        ):
-            img_normalized = normalize_array(image_array[:, :, 0])
-            img = Image.fromarray(img_normalized.astype(np.uint8), mode='L')
-        elif len(image_array.shape) == MIN_IMAGE_DIMENSIONS:
-            img_normalized = normalize_array(image_array)
-            img = Image.fromarray(img_normalized.astype(np.uint8), mode='L')
-        else:
-            log.warning('Unsupported image shape: %s', image_array.shape)
-            return None
-
-        png_path = npy_path.parent / 'image_preview.png'
-        img.save(str(png_path))
-        return png_path
-
-    except Exception as exc:
-        log.error('Error converting NPY to PNG %s: %s', npy_path, str(exc))
-        return None
-
-
-def normalize_array(array: np.ndarray) -> np.ndarray:
-    arr_min = array.min()
-    arr_max = array.max()
-
-    if arr_max == arr_min:
-        return np.full_like(array, 128, dtype=np.float32)
-
-    return (array - arr_min) / (arr_max - arr_min) * 255
 
 
 def parse_image_folder(
@@ -827,60 +683,59 @@ def parse_image_folder(
     log,
     upload_root: Path | None = None,
 ) -> ImageExperimentRun | None:
+    """Parse one RGB image folder containing metadata.json and a PNG."""
     metadata_path = find_metadata_file(image_folder)
-    manifest_path = image_folder / 'manifest.csv'
-    npy_path = find_npy_file(image_folder)
     png_path = find_png_file(image_folder)
 
-    if not any((metadata_path, manifest_path.exists(), npy_path, png_path)):
-        log.debug('Skipping folder without parseable image data: %s', image_folder)
+    if metadata_path is None:
+        log.error('metadata.json not found in %s', image_folder)
+        return None
+
+    if png_path is None:
+        log.error('PNG image not found in %s', image_folder)
         return None
 
     experiment = ImageExperimentRun()
     experiment.timestamp = image_folder.name
-    experiment.name = experiment_name(image_folder)
+    experiment.name = image_folder.name
 
-    if manifest_path.exists():
-        manifest = parse_manifest(manifest_path, log)
-        if manifest:
-            experiment.manifest_data = manifest
+    metadata, image_data, _ = parse_metadata(metadata_path, log)
 
-    metadata_dict = {}
-    if metadata_path:
-        metadata, image_data, metadata_dict = parse_metadata(metadata_path, log)
-        if metadata:
-            experiment.metadata = metadata
-        if image_data:
-            experiment.image = image_data
+    if metadata is None:
+        log.error('Could not parse metadata.json in %s', image_folder)
+        return None
 
-    if npy_path or png_path:
-        if experiment.image is None:
-            experiment.image = ImageData()
+    experiment.metadata = metadata
 
-        if npy_path:
-            path_root = upload_root or data_root
-            experiment.image.image_array = relative_upload_path(npy_path, path_root)
-            if experiment.image.dimensions is None:
-                experiment.image.dimensions = dimensions_from_npy(
-                    npy_path, metadata_dict, log
-                )
-            experiment.image.create_image_plot(npy_path, log)
+    if image_data is None:
+        image_data = ImageData()
 
-        preview_path = png_path
-        if preview_path is None and npy_path:
-            preview_path = convert_npy_to_png(npy_path, log)
+    png_dimensions = dimensions_from_png(png_path)
+    image_data.dimensions = png_dimensions
+    metadata.shape = [png_dimensions.height, png_dimensions.width]
+    if png_dimensions.channels > 1:
+        metadata.shape.append(png_dimensions.channels)
+    if metadata.bit_depth is None:
+        metadata.bit_depth = png_dimensions.bit_depth
+    if metadata.is_color is None:
+        metadata.is_color = png_dimensions.is_color
+    if metadata.min is None:
+        metadata.min = float(png_dimensions.pixel_value_min)
+    if metadata.max is None:
+        metadata.max = float(png_dimensions.pixel_value_max)
 
-        if preview_path:
-            preview_ref = relative_upload_path(preview_path, upload_root or data_root)
-            experiment.image.image_preview = preview_ref
-            experiment.image.visualization = ImageVisualization()
-            experiment.image.visualization.image_file = preview_ref
-            log.info(
-                'Image preview available for %s: %s', image_folder.name, preview_ref
-            )
+    path_root = upload_root or data_root
+    preview_ref = relative_upload_path(png_path, path_root)
+
+    image_data.image_preview = preview_ref
+    image_data.visualization = ImageVisualization()
+    image_data.visualization.image_file = preview_ref
+
+    experiment.image = image_data
+
+    log.info('Parsed RGB image: %s', png_path)
 
     return experiment
-
 
 # ============================================================
 # Hyperspectral parser utilities

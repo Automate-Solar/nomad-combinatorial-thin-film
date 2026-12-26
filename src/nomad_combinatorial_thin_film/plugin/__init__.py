@@ -1,3 +1,4 @@
+
 from nomad.config.models.plugins import SchemaPackageEntryPoint
 
 
@@ -46,6 +47,7 @@ sputtering_schema_package_entry_point = SputteringSchemaPackageEntryPoint(
     description='Schema package for Uppsala sputtering data.',
 )
 
+
 xrd_schema_package_entry_point = XrdSchemaPackageEntryPoint(
     name='DTUXRDMeasurement',
     description='Schema package for DTU X-ray diffraction measurements.',
@@ -63,16 +65,17 @@ class ExperimentPlanSchemaPackageEntryPoint(SchemaPackageEntryPoint):
 
 
 experiment_plan_schema_package_entry_point = ExperimentPlanSchemaPackageEntryPoint(
-    name='UppsalaSputteringExperimentPlan',
-    description='Schema package for sputtering experiment plans and predicted profiles.',
+    name='UppsalaExperimentWorkflow',
+    description=(
+        'Schema package for generic combinatorial experiment metadata '
+        'and live execution workflows.'
+    ),
 )
 
 
 class SulfurizationSchemaPackageEntryPoint(SchemaPackageEntryPoint):
     def load(self):
-        from nomad_combinatorial_thin_film.plugin.sulfurization import (
-            m_package,
-        )
+        from nomad_combinatorial_thin_film.plugin.sulfurization import m_package
 
         return m_package
 
@@ -111,5 +114,7 @@ class CalphadSchemaPackageEntryPoint(SchemaPackageEntryPoint):
 
 calphad_schema_package_entry_point = CalphadSchemaPackageEntryPoint(
     name='CalphadSchema',
-    description=('Schema package for Calphad calculations and phase diagram analysis.'),
+    description=(
+        'Schema package for Calphad calculations and phase diagram analysis.'
+    ),
 )

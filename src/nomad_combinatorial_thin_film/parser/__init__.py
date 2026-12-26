@@ -1,3 +1,4 @@
+
 from nomad.config.models.plugins import ElnParserEntryPoint, ParserEntryPoint
 
 
@@ -39,6 +40,8 @@ parser_entry_point = image_parser_entry_point
 
 
 class ExperimentPlanParserEntryPoint(ParserEntryPoint):
+    """Entry point for the live experiment YAML parser."""
+
     def load(self):
         from nomad_combinatorial_thin_film.parser.experiment_plan_parser import (
             ExperimentPlanParser,
@@ -47,17 +50,14 @@ class ExperimentPlanParserEntryPoint(ParserEntryPoint):
         return ExperimentPlanParser(**self.dict())
 
 
+
+
 experiment_plan_parser_entry_point = ExperimentPlanParserEntryPoint(
-    name='SputteringExperimentPlanParser',
-    description=(
-        'Parser for experiment_plan.txt files, including .zip, .planzip, '
-        '.experimentzip, and .experimentplanzip archives.'
-    ),
-    mainfile_name_re=(
-        r'(?i)(?:^|.*[/\\])experiment_plan\.txt$|'
-        r'.*\.(?:zip|planzip|experimentzip|experimentplanzip)$'
-    ),
+    name='ExperimentWorkflowParser',
+    description='Parser for live combinatorial experiment progress YAML files.',
+    mainfile_name_re=r'(?i).*progress.*\.ya?ml$',
 )
+
 
 
 sulfurization_parser_entry_point = PortableElnParserEntryPoint(
@@ -74,9 +74,7 @@ sulfurization_parser_entry_point = PortableElnParserEntryPoint(
 
 class XRDParserEntryPoint(ParserEntryPoint):
     def load(self):
-        from nomad_combinatorial_thin_film.parser.xrd_parser import (
-            XRDParser,
-        )
+        from nomad_combinatorial_thin_film.parser.xrd_parser import XRDParser
 
         return XRDParser(**self.dict())
 
@@ -112,9 +110,7 @@ rtp_parser_entry_point = RTPParserEntryPoint(
 
 class TDBParserEntryPoint(ParserEntryPoint):
     def load(self):
-        from nomad_combinatorial_thin_film.parser.tdb_parser import (
-            TDBParser,
-        )
+        from nomad_combinatorial_thin_film.parser.tdb_parser import TDBParser
 
         return TDBParser(**self.dict())
 

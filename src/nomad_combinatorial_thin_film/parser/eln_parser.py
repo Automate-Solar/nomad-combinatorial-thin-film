@@ -1,10 +1,14 @@
+
 """Windows-safe NOMAD ELN matching parser used by this plugin."""
 
 from pathlib import Path
 
 from nomad.parsing.parser import ElnMatchingParser
 
-from nomad_combinatorial_thin_film.parser.archive_utils import archive_has_members
+from nomad_combinatorial_thin_film.parser.archive_utils import (
+    archive_has_members,
+    is_extracted_path,
+)
 
 
 class PortableElnMatchingParser(ElnMatchingParser):
@@ -15,6 +19,7 @@ class PortableElnMatchingParser(ElnMatchingParser):
         """Return a source path relative to the upload's raw directory."""
         raw_root = Path(archive.m_context.raw_path()).resolve()
         source_path = Path(mainfile).resolve()
+
         try:
             return source_path.relative_to(raw_root).as_posix()
         except ValueError as exc:
@@ -24,8 +29,9 @@ class PortableElnMatchingParser(ElnMatchingParser):
             ) from exc
 
     def eln_name(self, mainfile, archive):
+        """Generate a unique ELN filename for the source file."""
         relative_path = self.relative_path(mainfile, archive)
-        return Path(relative_path).with_suffix('.archive.json').as_posix()
+        return f'{relative_path}.archive.json'
 
     def eln_section(self, mainfile, archive):
         return {
@@ -49,6 +55,7 @@ class PortableElnMatchingParser(ElnMatchingParser):
                 }
             }
         )
+
         archive.metadata.entry_name = f'Data file {relative_path}'
 
         if not self.update and context.raw_path_exists(eln_name):
@@ -72,29 +79,47 @@ class ArchiveAwareElnMatchingParser(PortableElnMatchingParser):
         compression=None,
     ):
         normalized_filename = str(filename).replace('\\', '/').lower()
-        if '/__nomad_extracted__/' in normalized_filename:
+
+        # Never process files extracted from an archive.
+        if is_extracted_path(normalized_filename):
             return False
 
-        if normalized_filename.endswith(
-            (
-                '.zip',
-                '.imagezip',
-                '.hyperzip',
-                '.sulfurzip',
-                '.sulferzip',
-                '.sulfurizationzip',
-            )
-        ):
-            if self._mainfile_name_re.fullmatch(filename) is None:
+        archive_extensions = (
+            '.zip',
+            '.imagezip',
+            '.rgbzip',
+            '.hyperzip',
+            '.sulfurzip',
+            '.sulferzip',
+            '.sulfurizationzip',
+        )
+
+        if normalized_filename.endswith(archive_extensions):
+
+            # Match the configured parser entry-point filename pattern.
+            if self._mainfile_name_re.fullmatch(normalized_filename) is None:
                 return False
+
             section_name = str(self.eln_m_def).rsplit('.', 1)[-1]
+
+            # RGB image datasets must use the dedicated .rgbzip format.
+            if section_name == 'ImageDataset':
+                if not normalized_filename.endswith('.rgbzip'):
+                    return False
+
             kind = {
                 'ImageDataset': 'image',
                 'HyperspectralDataset': 'hyperspectral',
                 'SulfurizationRun': 'sulfurization',
             }.get(section_name)
-            return bool(kind and archive_has_members(filename, kind))
 
+            if kind is None:
+                return False
+
+            return bool(archive_has_members(filename, kind))
+
+        # Preserve the original NOMAD ELN matching behaviour
+        # for non-archive files.
         return super().is_mainfile(
             filename,
             mime,

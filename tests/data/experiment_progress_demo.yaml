@@ -1,0 +1,101 @@
+schema_version: '2.0'
+campaign_id: CMP_Cu-Zn-S_SULF_20261225T162149Z
+campaign_name: Cu-Zn-S_SULF_20261225T162149Z
+experiment_id: EXP_0009
+generated_at: '2026-12-25T16:23:16+00:00'
+
+sample_id: SAMPLE_CUS_0009
+sample_metadata:
+  sample_name: Cu-Zn-S combinatorial thin-film sample 009
+  substrate_material: Fused silica
+  substrate_geometry: Circular
+  substrate_diameter_mm: 25.0
+  sample_position: P1
+  sample_description: Cu-Zn-S thin film deposited on fused silica
+  operator_notes: Demonstration metadata; replace with the actual sample record.
+
+materials:
+  elements: [Cu, Zn]
+  stoichiometry:
+    Cu: 0.85
+    Zn: 0.15
+
+synthesis:
+  deposition:
+    enabled: true
+    method: Sputtering
+    substrate: Fused silica
+    sample_geometry: Circular
+    setpoints:
+      thickness_AD: 784.6065322535461
+      composition:
+        Cu: 0.85
+        Zn: 0.15
+      pressure_mTorr: 1.9816745959336601
+      rate_%: 614.4852414063687
+      combi: true
+
+  post_processing:
+    enabled: true
+    methods:
+      - Sulfurization
+    method: Sulfurization
+    atmosphere: Sulfur vapour
+    setpoints:
+      steps:
+        - gas_pressures_hPa:
+            Sulfur vapour: 21.119077429444882
+          flow: false
+          ramp_C/min: 24.606695602716073
+          temperature_C: 427.3
+          time_min: 14.728678370850469
+      cool_-C/min: 71.26601226326602
+      quench_at_%: 197.068112044873
+      forced_cooling: true
+    recipe_reference: null
+
+characterization:
+  - technique: hyperspectral
+    enabled: true
+    mode: reflection_and_transmission
+    processing: default
+  - technique: sheet_resistance
+    enabled: true
+    condition: both
+  - technique: xrd
+    enabled: true
+
+campaign_definition: ../../campaign_master.yaml
+experiment_name: Cu-Zn-S_SULF_P1p982mT_CR71p27Cpm_009
+
+# Orchestrator-managed flags. No progress timestamps or task history.
+progress:
+  started: true
+  stopped: false
+  done: false
+  steps:
+    - step_id: DEPOSITION
+      name: Deposition (Sputtering)
+      started: true
+      stopped: false
+      done: true
+    - step_id: POST_PROCESSING
+      name: Post-processing (Sulfurization)
+      started: true
+      stopped: false
+      done: true
+    - step_id: HYPERSPECTRAL
+      name: Hyperspectral characterization
+      started: false
+      stopped: false
+      done: false
+    - step_id: SHEET_RESISTANCE
+      name: Sheet Resistance characterization
+      started: false
+      stopped: false
+      done: false
+    - step_id: XRD
+      name: XRD characterization
+      started: false
+      stopped: false
+      done: false

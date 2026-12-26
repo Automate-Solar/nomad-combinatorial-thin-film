@@ -7,9 +7,7 @@ from nomad.parsing.parser import MatchingParser
 import nomad_combinatorial_thin_film.plugin.utils as plugin_utils
 from nomad_combinatorial_thin_film.parser.utils import (
     find_image_folders,
-    find_synthesis_json,
     parse_image_folder,
-    parse_synthesis_json,
 )
 from nomad_combinatorial_thin_film.plugin.image_plugin import ImageDataset
 
@@ -24,17 +22,13 @@ def build_image_dataset(
     log,
     upload_root: Path | None = None,
 ) -> ImageDataset | None:
-    """Build an image dataset from a sample folder."""
+    """Build an RGB image dataset from extracted metadata and PNG files."""
     try:
         dataset = ImageDataset()
-        dataset.name = f'Image Dataset from {data_root.name}'
-
-        synthesis_json = find_synthesis_json(data_root)
-        if synthesis_json:
-            dataset.synthesis_conditions = parse_synthesis_json(synthesis_json, log)
-            log.info('Parsed synthesis conditions from %s', synthesis_json.name)
+        dataset.name = f'RGB Image Dataset from {data_root.name}'
 
         experiments = []
+
         for image_folder in find_image_folders(data_root):
             experiment = parse_image_folder(
                 image_folder,
@@ -42,19 +36,29 @@ def build_image_dataset(
                 log,
                 upload_root=upload_root,
             )
-            if experiment:
+
+            if experiment is not None:
                 experiments.append(experiment)
 
         dataset.measurements = experiments
         dataset.figures = plugin_utils.collect_image_dataset_figures(experiments)
+
+        if not experiments:
+            log.warning('No valid RGB image measurements found in %s', data_root)
+
         return dataset
+
     except Exception:
-        log.error('Error parsing image sample folder: %s', data_root, exc_info=True)
+        log.error(
+            'Error parsing RGB image archive: %s',
+            data_root,
+            exc_info=True,
+        )
         return None
 
 
 class DataRootParser(MatchingParser):
-    """Parser for sample folders with synthesis conditions and image data."""
+    """Parser for extracted RGB image data."""
 
     def parse(
         self,
@@ -65,15 +69,17 @@ class DataRootParser(MatchingParser):
     ) -> None:
         log = logger or logger_module
         data_root = Path(mainfile).parent
-        log.info('Parsing image sample folder: %s', data_root)
+
+        log.info('Parsing RGB image data: %s', data_root)
+
         dataset = build_image_dataset(data_root, log)
+
         if dataset is None:
             return
+
         archive.data = dataset
-        if not dataset.measurements:
-            log.warning('No image data folders found in %s', data_root)
-        else:
-            log.info(
-                'Successfully created dataset with %d image measurements',
-                len(dataset.measurements),
-            )
+
+        log.info(
+            'Created RGB image dataset with %d measurements',
+            len(dataset.measurements),
+        )

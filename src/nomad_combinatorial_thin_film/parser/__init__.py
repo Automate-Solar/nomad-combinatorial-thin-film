@@ -13,13 +13,17 @@ class PortableElnParserEntryPoint(ElnParserEntryPoint):
         return ArchiveAwareElnMatchingParser(**self.model_dump())
 
 
+
 image_parser_entry_point = PortableElnParserEntryPoint(
     name='ImageParser',
-    description='Parser for image datasets with metadata, ROI, and dimensions.',
-    mainfile_name_re=r'.*(synthesis\.json)$',
-    eln_m_def=('nomad_combinatorial_thin_film.plugin.image_plugin.ImageDataset'),
+    description='Parser for RGB image datasets in .rgbzip archives.',
+    mainfile_name_re=r'(?i).*\.rgbzip$',
+    eln_m_def=(
+        'nomad_combinatorial_thin_film.plugin.image_plugin.ImageDataset'
+    ),
     data_type='RGB image dataset',
 )
+
 
 
 hyperspectral_parser_entry_point = PortableElnParserEntryPoint(
@@ -36,7 +40,7 @@ hyperspectral_parser_entry_point = PortableElnParserEntryPoint(
 )
 
 
-parser_entry_point = image_parser_entry_point
+#parser_entry_point = image_parser_entry_point
 
 
 class ExperimentPlanParserEntryPoint(ParserEntryPoint):
